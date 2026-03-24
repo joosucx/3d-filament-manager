@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D耗材管理系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --primary: #6c63ff;
+  --primary-dark: #5a52d5;
+  --accent: #ff6584;
+  --bg: #0f1117;
+  --bg2: #1a1d27;
+  --bg3: #22263a;
+  --card: #1e2235;
+  --border: #2e3450;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #3b82f6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+/* Layout */
+.app { display: flex; min-height: 100vh; }
+.sidebar {
+  width: 220px; background: var(--bg2); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; position: fixed; height: 100vh; z-index: 100;
+}
+.sidebar-logo {
+  padding: 20px 16px 16px; display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.logo-icon { font-size: 28px; }
+.logo-text { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.logo-sub { font-size: 11px; color: var(--text2); }
+.nav { flex: 1; padding: 12px 0; overflow-y: auto; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+  cursor: pointer; color: var(--text2); font-size: 14px; transition: all .2s;
+  border-left: 3px solid transparent;
+}
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { background: rgba(108,99,255,.15); color: var(--primary); border-left-color: var(--primary); }
+.nav-icon { font-size: 18px; width: 22px; text-align: center; }
+.nav-badge {
+  margin-left: auto; background: var(--danger); color: #fff;
+  font-size: 11px; padding: 1px 6px; border-radius: 10px; font-weight: 600;
+}
+.main { margin-left: 220px; flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+.topbar {
+  height: 56px; background: var(--bg2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px; gap: 12px; position: sticky; top: 0; z-index: 50;
+}
+.topbar-title { font-size: 18px; font-weight: 600; flex: 1; }
+.content { padding: 24px; flex: 1; }
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 20px; margin-bottom: 16px;
+}
+.card-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+/* Stats Grid */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.stat-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 6px;
+}
+.stat-label { font-size: 12px; color: var(--text2); }
+.stat-value { font-size: 28px; font-weight: 700; }
+.stat-sub { font-size: 12px; color: var(--text2); }
+.stat-card.warning .stat-value { color: var(--warning); }
+.stat-card.danger .stat-value { color: var(--danger); }
+.stat-card.success .stat-value { color: var(--success); }
+.stat-card.info .stat-value { color: var(--info); }
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { padding: 10px 14px; text-align: left; color: var(--text2); font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid rgba(46,52,80,.5); vertical-align: middle; }
+tr:hover td { background: rgba(108,99,255,.05); }
+.color-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin-right: 6px; border: 1px solid rgba(255,255,255,.2); vertical-align: middle; }
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+}
+.tag-material { background: rgba(108,99,255,.2); color: #a78bfa; }
+.tag-low { background: rgba(239,68,68,.2); color: #f87171; }
+.tag-ok { background: rgba(16,185,129,.2); color: #34d399; }
+.tag-warn { background: rgba(245,158,11,.2); color: #fbbf24; }
+
+/* Progress bar */
+.progress-wrap { width: 100%; background: var(--bg3); border-radius: 6px; height: 8px; overflow: hidden; }
+.progress-bar { height: 100%; border-radius: 6px; transition: width .3s; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+  border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 500;
+  transition: all .2s; white-space: nowrap;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { background: var(--bg3); color: var(--text); }
+.btn-danger { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+.btn-danger:hover { background: rgba(239,68,68,.3); }
+.btn-success { background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+.btn-success:hover { background: rgba(16,185,129,.3); }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.btn-icon { padding: 6px; }
+
+/* Forms */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 12px; color: var(--text2); }
+input, select, textarea {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 8px 12px; font-size: 13px; width: 100%; outline: none;
+  transition: border-color .2s;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+select option { background: var(--bg2); }
+textarea { resize: vertical; min-height: 70px; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 16px;
+  width: 100%; max-width: 680px; max-height: 90vh; display: flex; flex-direction: column;
+}
+.modal-header {
+  padding: 18px 22px 14px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-title { font-size: 16px; font-weight: 600; }
+.modal-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+.modal-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+.close-btn { background: none; border: none; color: var(--text2); font-size: 22px; cursor: pointer; line-height: 1; }
+.close-btn:hover { color: var(--text); }
+
+/* Search & Filter bar */
+.filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+.search-input { flex: 1; min-width: 200px; max-width: 320px; }
+
+/* Pagination */
+.pagination { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; align-items: center; font-size: 13px; color: var(--text2); }
+.page-btn {
+  min-width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg3); color: var(--text2); cursor: pointer; font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+}
+.page-btn:hover, .page-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Charts grid */
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+.chart-wrap { position: relative; height: 280px; }
+
+/* Alert list */
+.alert-item {
+  display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+  background: var(--bg3); border-radius: 10px; margin-bottom: 8px;
+  border-left: 3px solid var(--warning);
+}
+.alert-item.critical { border-left-color: var(--danger); }
+
+/* Empty state */
+.empty { text-align: center; padding: 48px 20px; color: var(--text2); }
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* Toast */
+.toast-container { position: fixed; top: 70px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 16px; font-size: 13px; min-width: 220px; max-width: 340px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.4); animation: slideIn .3s ease; display: flex; align-items: center; gap: 10px;
+}
+.toast.success { border-left: 3px solid var(--success); }
+.toast.error { border-left: 3px solid var(--danger); }
+.toast.warning { border-left: 3px solid var(--warning); }
+@keyframes slideIn { from { transform: translateX(60px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Section toggle */
+.page { display: none; }
+.page.active { display: block; }
+
+/* Color picker inline */
+.color-row { display: flex; gap: 8px; align-items: center; }
+.color-row input[type=color] { width: 38px; height: 36px; padding: 2px; border-radius: 6px; cursor: pointer; }
+.color-row input[type=text] { flex: 1; }
+
+/* Responsive */
+@media (max-width: 680px) {
+  .sidebar { width: 60px; }
+  .sidebar .logo-text, .sidebar .logo-sub, .nav-item span, .nav-badge { display: none; }
+  .main { margin-left: 60px; }
+  .nav-item { padding: 12px; justify-content: center; }
+  .nav-icon { font-size: 20px; margin: 0; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <span class="logo-icon">🧵</span>
+    <div>
+      <div class="logo-text">耗材管理</div>
+      <div class="logo-sub">3D打印中心</div>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-item active" onclick="navigate('dashboard')">
+      <span class="nav-icon">📊</span><span>仪表盘</span>
+    </div>
+    <div class="nav-item" onclick="navigate('filaments')">
+      <span class="nav-icon">🎯</span><span>耗材库存</span>
+    </div>
+    <div class="nav-item" onclick="navigate('usage')">
+      <span class="nav-icon">📝</span><span>消耗记录</span>
+    </div>
+    <div class="nav-item" onclick="navigate('alerts')" id="nav-alerts">
+      <span class="nav-icon">🔔</span><span>库存预警</span>
+      <span class="nav-badge" id="alert-badge" style="display:none">0</span>
+    </div>
+    <div class="nav-item" onclick="navigate('stats')">
+      <span class="nav-icon">📈</span><span>用量统计</span>
+    </div>
+  </nav>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <div class="topbar">
+    <span class="topbar-title" id="page-title">仪表盘</span>
+    <button class="btn btn-ghost btn-sm" onclick="exportFilaments()">⬇ 导出CSV</button>
+  </div>
+  <div class="content">
+
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-title">📦 按材质分布</div>
+          <div class="chart-wrap"><canvas id="chart-material"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🎨 按颜色分布</div>
+          <div class="chart-wrap"><canvas id="chart-color"></canvas></div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <div class="card-title">📈 近30天消耗趋势</div>
+          <div class="chart-wrap"><canvas id="chart-trend"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filaments -->
+    <div class="page" id="page-filaments">
+      <div class="filter-bar">
+        <input class="search-input" type="text" placeholder="🔍 搜索名称/品牌..." id="search-input" oninput="debounceSearch()">
+        <select id="filter-material" onchange="loadFilaments(1)" style="width:130px">
+          <option value="">全部材质</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);cursor:pointer">
+          <input type="checkbox" id="filter-low" onchange="loadFilaments(1)"> 仅低库存
+        </label>
+        <button class="btn btn-primary" onclick="openAddFilament()">＋ 添加耗材</button>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>耗材</th><th>材质</th><th>颜色</th><th>剩余量</th>
+                <th>进度</th><th>存放位置</th><th>单价</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="filaments-tbody"></tbody>
+          </table>
+        </div>
+        <div style="padding:12px 16px;border-top:1px solid var(--border)">
+          <div class="pagination" id="filaments-pagination"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Usage -->
+    <div class="page" id="page-usage">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <div></div>
+        <button class="btn btn-success" onclick="openAddUsage()">➕ 记录消耗</button>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>时间</th><th>耗材</th><th>打印任务</th><th>消耗量</th><th>打印时长</th><th>备注</th><th>操作</th></tr>
+            </thead>
+            <tbody id="usage-tbody"></tbody>
+          </table>
+        </div>
+        <div style="padding:12px 16px;border-top:1px solid var(--border)">
+          <div class="pagination" id="usage-pagination"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="page" id="page-alerts">
+      <div class="card">
+        <div class="card-title">🔔 低库存预警列表</div>
+        <div id="alerts-list"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="page" id="page-stats">
+      <div class="card">
+        <div class="card-title">🏆 使用量排行 Top10</div>
+        <div id="top-used-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📊 材质用量详情</div>
+        <div class="chart-wrap" style="height:320px"><canvas id="chart-material-bar"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Modal: Add/Edit Filament -->
+<div class="modal-overlay" id="modal-filament" style="display:none" onclick="if(event.target===this)closeModal('modal-filament')">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-filament-title">添加耗材</span>
+      <button class="close-btn" onclick="closeModal('modal-filament')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>耗材名称 *</label>
+          <input type="text" id="f-name" placeholder="例：PLA白色 1kg">
+        </div>
+        <div class="form-group">
+          <label>品牌</label>
+          <input type="text" id="f-brand" placeholder="例：拓竹、极光尔活">
+        </div>
+        <div class="form-group">
+          <label>材质 *</label>
+          <select id="f-material"></select>
+        </div>
+        <div class="form-group">
+          <label>颜色名称 *</label>
+          <input type="text" id="f-color" placeholder="例：白色、星空灰">
+        </div>
+        <div class="form-group">
+          <label>颜色代码</label>
+          <div class="color-row">
+            <input type="color" id="f-color-picker" value="#ffffff" oninput="document.getElementById('f-color-hex').value=this.value">
+            <input type="text" id="f-color-hex" value="#ffffff" placeholder="#ffffff" oninput="document.getElementById('f-color-picker').value=this.value||'#888888'">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>线径 (mm)</label>
+          <select id="f-diameter">
+            <option value="1.75">1.75mm</option>
+            <option value="2.85">2.85mm</option>
+            <option value="3.0">3.0mm</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>总重量 (g) *</label>
+          <input type="number" id="f-total" placeholder="例：1000" min="1">
+        </div>
+        <div class="form-group">
+          <label>当前剩余 (g)</label>
+          <input type="number" id="f-remaining" placeholder="留空=等于总重量" min="0">
+        </div>
+        <div class="form-group">
+          <label>购买单价 (元)</label>
+          <input type="number" id="f-price" placeholder="例：35.9" step="0.01" min="0">
+        </div>
+        <div class="form-group">
+          <label>购买日期</label>
+          <input type="date" id="f-date">
+        </div>
+        <div class="form-group">
+          <label>线轴数量</label>
+          <input type="number" id="f-spool" value="1" min="1">
+        </div>
+        <div class="form-group">
+          <label>预警重量 (g)</label>
+          <input type="number" id="f-alert" value="100" min="0">
+        </div>
+        <div class="form-group">
+          <label>存放位置</label>
+          <input type="text" id="f-location" placeholder="例：A柜2层">
+        </div>
+        <div class="form-group full">
+          <label>备注</label>
+          <textarea id="f-notes" placeholder="打印温度、特殊说明等..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-filament')">取消</button>
+      <button class="btn btn-primary" onclick="saveFilament()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Usage -->
+<div class="modal-overlay" id="modal-usage" style="display:none" onclick="if(event.target===this)closeModal('modal-usage')">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title">记录耗材消耗</span>
+      <button class="close-btn" onclick="closeModal('modal-usage')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid" style="grid-template-columns:1fr">
+        <div class="form-group">
+          <label>选择耗材 *</label>
+          <select id="u-filament"></select>
+        </div>
+        <div class="form-group">
+          <label>打印任务名称</label>
+          <input type="text" id="u-name" placeholder="例：齿轮模型×3">
+        </div>
+        <div class="form-group">
+          <label>消耗重量 (g) *</label>
+          <input type="number" id="u-weight" placeholder="例：45" min="0.1" step="0.1">
+        </div>
+        <div class="form-group">
+          <label>打印时长 (分钟)</label>
+          <input type="number" id="u-time" placeholder="例：120" min="0">
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea id="u-notes" placeholder="可选备注..." style="min-height:50px"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-usage')">取消</button>
+      <button class="btn btn-success" onclick="saveUsage()">✅ 确认消耗</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let currentPage = 'dashboard';
+let filamentCurrentPage = 1;
+let usageCurrentPage = 1;
+let editFilamentId = null;
+let materials = [];
+let allFilaments = [];
+let searchTimer = null;
+let chartInstances = {};
+
+// ===== Navigation =====
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelector(`[onclick="navigate('${page}')"]`).classList.add('active');
+  currentPage = page;
+  const titles = { dashboard:'仪表盘', filaments:'耗材库存', usage:'消耗记录', alerts:'库存预警', stats:'用量统计' };
+  document.getElementById('page-title').textContent = titles[page] || page;
+  if (page === 'dashboard') loadDashboard();
+  else if (page === 'filaments') { loadMaterials(); loadFilaments(1); }
+  else if (page === 'usage') loadUsage(1);
+  else if (page === 'alerts') loadAlerts();
+  else if (page === 'stats') loadStats();
+}
+
+// ===== Toast =====
+function toast(msg, type='success') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  const icons = { success:'✅', error:'❌', warning:'⚠️', info:'ℹ️' };
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ===== API Helpers =====
+async function api(path, options={}) {
+  const res = await fetch(API + path, { headers: {'Content-Type':'application/json'}, ...options });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || '请求失败');
+  return data;
+}
+
+// ===== Dashboard =====
+async function loadDashboard() {
+  try {
+    const stats = await api('/api/stats/overview');
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="stat-card info"><div class="stat-label">总线轴数</div><div class="stat-value">${stats.total_spools}</div><div class="stat-sub">卷耗材</div></div>
+      <div class="stat-card success"><div class="stat-label">总剩余量</div><div class="stat-value">${(stats.total_remaining_g/1000).toFixed(2)}</div><div class="stat-sub">公斤</div></div>
+      <div class="stat-card ${stats.low_stock_count>0?'danger':'success'}"><div class="stat-label">低库存预警</div><div class="stat-value">${stats.low_stock_count}</div><div class="stat-sub">需补货</div></div>
+      <div class="stat-card warning"><div class="stat-label">总消耗量</div><div class="stat-value">${(stats.total_used_g/1000).toFixed(2)}</div><div class="stat-sub">公斤</div></div>
+      <div class="stat-card info"><div class="stat-label">打印次数</div><div class="stat-value">${stats.total_prints}</div><div class="stat-sub">次记录</div></div>
+    `;
+    // update alert badge
+    if (stats.low_stock_count > 0) {
+      document.getElementById('alert-badge').style.display = '';
+      document.getElementById('alert-badge').textContent = stats.low_stock_count;
+    }
+    await Promise.all([loadChartMaterial(), loadChartColor(), loadChartTrend()]);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function loadChartMaterial() {
+  const data = await api('/api/stats/by_material');
+  const ctx = document.getElementById('chart-material');
+  if (chartInstances['material']) chartInstances['material'].destroy();
+  chartInstances['material'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: data.map(d => d.material),
+      datasets: [{ data: data.map(d => d.remaining), backgroundColor: ['#6c63ff','#ff6584','#43e97b','#f9ca24','#3b82f6','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#d97706','#ec4899'], borderWidth: 2, borderColor: '#1e2235' }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { position:'right', labels:{color:'#94a3b8',font:{size:12}} } } }
+  });
+}
+
+async function loadChartColor() {
+  const data = await api('/api/stats/by_color');
+  const ctx = document.getElementById('chart-color');
+  if (chartInstances['color']) chartInstances['color'].destroy();
+  chartInstances['color'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.slice(0,10).map(d => d.color),
+      datasets: [{ label:'剩余(g)', data: data.slice(0,10).map(d => d.remaining), backgroundColor: data.slice(0,10).map(d => d.color_hex || '#6c63ff') + 'cc' }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:'#94a3b8'}}, y:{ticks:{color:'#94a3b8'},grid:{color:'#2e3450'}} } }
+  });
+}
+
+async function loadChartTrend() {
+  const data = await api('/api/stats/usage_trend?days=30');
+  const ctx = document.getElementById('chart-trend');
+  if (chartInstances['trend']) chartInstances['trend'].destroy();
+  chartInstances['trend'] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.date),
+      datasets: [{ label:'消耗量(g)', data: data.map(d => d.used), borderColor:'#6c63ff', backgroundColor:'rgba(108,99,255,.15)', fill:true, tension:0.4, pointRadius:3 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#94a3b8'}}}, scales:{ x:{ticks:{color:'#94a3b8'}}, y:{ticks:{color:'#94a3b8'},grid:{color:'#2e3450'}} } }
+  });
+}
+
+// ===== Filaments =====
+async function loadMaterials() {
+  try {
+    materials = await api('/api/materials');
+    const sel = document.getElementById('f-material');
+    sel.innerHTML = materials.map(m => `<option value="${m.name}">${m.name}</option>`).join('');
+    const filt = document.getElementById('filter-material');
+    filt.innerHTML = '<option value="">全部材质</option>' + materials.map(m => `<option value="${m.name}">${m.name}</option>`).join('');
+  } catch(e) {}
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadFilaments(1), 400);
+}
+
+async function loadFilaments(page=1) {
+  filamentCurrentPage = page;
+  const search = document.getElementById('search-input').value;
+  const material = document.getElementById('filter-material').value;
+  const lowStock = document.getElementById('filter-low').checked;
+  let url = `/api/filaments?page=${page}&page_size=15`;
+  if (search) url += `&search=${encodeURIComponent(search)}`;
+  if (material) url += `&material=${encodeURIComponent(material)}`;
+  if (lowStock) url += `&low_stock=true`;
+  try {
+    const res = await api(url);
+    allFilaments = res.data;
+    const tbody = document.getElementById('filaments-tbody');
+    if (!res.data.length) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty"><div class="empty-icon">📦</div>暂无耗材数据<br><small>点击「添加耗材」开始管理</small></div></td></tr>`;
+    } else {
+      tbody.innerHTML = res.data.map(f => {
+        const pct = f.total_weight > 0 ? Math.round(f.remaining_weight/f.total_weight*100) : 0;
+        const barColor = pct > 50 ? '#10b981' : pct > 20 ? '#f59e0b' : '#ef4444';
+        const statusTag = f.remaining_weight <= f.min_alert_weight
+          ? `<span class="tag tag-low">⚠️ 低库存</span>`
+          : pct < 50 ? `<span class="tag tag-warn">${pct}%</span>`
+          : `<span class="tag tag-ok">${pct}%</span>`;
+        return `<tr>
+          <td><div style="font-weight:600">${f.name}</div><div style="font-size:11px;color:var(--text2)">${f.brand||''}</div></td>
+          <td><span class="tag tag-material">${f.material}</span></td>
+          <td><span class="color-dot" style="background:${f.color_hex||'#888'}"></span>${f.color}</td>
+          <td><span style="font-weight:600">${f.remaining_weight}g</span> <span style="color:var(--text2);font-size:11px">/ ${f.total_weight}g</span></td>
+          <td style="min-width:100px">
+            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${barColor}"></div></div>
+            <div style="font-size:11px;color:var(--text2);margin-top:3px">${statusTag}</div>
+          </td>
+          <td style="color:var(--text2);font-size:12px">${f.storage_location||'—'}</td>
+          <td style="color:var(--text2)">¥${f.purchase_price||0}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm btn-icon" onclick="openUsageModal(${f.id},'${escHtml(f.name)}')" title="记录消耗">📝</button>
+            <button class="btn btn-ghost btn-sm btn-icon" onclick="editFilament(${f.id})" title="编辑">✏️</button>
+            <button class="btn btn-danger btn-sm btn-icon" onclick="deleteFilament(${f.id},'${escHtml(f.name)}')" title="删除">🗑️</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+    renderPagination('filaments-pagination', page, Math.ceil(res.total/15), loadFilaments);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function escHtml(s) { return (s||'').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+
+function renderPagination(id, current, total, fn) {
+  const el = document.getElementById(id);
+  if (total <= 1) { el.innerHTML = ''; return; }
+  let html = `<span>共 ${total} 页</span>`;
+  html += `<button class="page-btn" onclick="${fn.name}(${current-1})" ${current<=1?'disabled':''}>‹</button>`;
+  for (let i=Math.max(1,current-2); i<=Math.min(total,current+2); i++) {
+    html += `<button class="page-btn ${i===current?'active':''}" onclick="${fn.name}(${i})">${i}</button>`;
+  }
+  html += `<button class="page-btn" onclick="${fn.name}(${current+1})" ${current>=total?'disabled':''}>›</button>`;
+  el.innerHTML = html;
+}
+
+function openAddFilament() {
+  editFilamentId = null;
+  document.getElementById('modal-filament-title').textContent = '添加耗材';
+  ['f-name','f-brand','f-color','f-notes','f-location'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('f-material').value = materials[0]?.name || '';
+  document.getElementById('f-total').value = '';
+  document.getElementById('f-remaining').value = '';
+  document.getElementById('f-price').value = '';
+  document.getElementById('f-spool').value = '1';
+  document.getElementById('f-alert').value = '100';
+  document.getElementById('f-diameter').value = '1.75';
+  document.getElementById('f-color-hex').value = '#ffffff';
+  document.getElementById('f-color-picker').value = '#ffffff';
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('modal-filament').style.display = 'flex';
+}
+
+async function editFilament(id) {
+  try {
+    const f = await api(`/api/filaments/${id}`);
+    editFilamentId = id;
+    document.getElementById('modal-filament-title').textContent = '编辑耗材';
+    document.getElementById('f-name').value = f.name;
+    document.getElementById('f-brand').value = f.brand||'';
+    document.getElementById('f-material').value = f.material;
+    document.getElementById('f-color').value = f.color;
+    document.getElementById('f-color-hex').value = f.color_hex||'#888888';
+    document.getElementById('f-color-picker').value = f.color_hex||'#888888';
+    document.getElementById('f-diameter').value = f.diameter;
+    document.getElementById('f-total').value = f.total_weight;
+    document.getElementById('f-remaining').value = f.remaining_weight;
+    document.getElementById('f-price').value = f.purchase_price||'';
+    document.getElementById('f-date').value = f.purchase_date||'';
+    document.getElementById('f-spool').value = f.spool_count||1;
+    document.getElementById('f-alert').value = f.min_alert_weight||100;
+    document.getElementById('f-location').value = f.storage_location||'';
+    document.getElementById('f-notes').value = f.notes||'';
+    document.getElementById('modal-filament').style.display = 'flex';
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function saveFilament() {
+  const payload = {
+    name: document.getElementById('f-name').value.trim(),
+    brand: document.getElementById('f-brand').value.trim(),
+    material: document.getElementById('f-material').value,
+    color: document.getElementById('f-color').value.trim(),
+    color_hex: document.getElementById('f-color-hex').value.trim(),
+    diameter: parseFloat(document.getElementById('f-diameter').value),
+    total_weight: parseFloat(document.getElementById('f-total').value),
+    remaining_weight: document.getElementById('f-remaining').value ? parseFloat(document.getElementById('f-remaining').value) : null,
+    purchase_price: parseFloat(document.getElementById('f-price').value)||0,
+    purchase_date: document.getElementById('f-date').value||null,
+    spool_count: parseInt(document.getElementById('f-spool').value)||1,
+    min_alert_weight: parseFloat(document.getElementById('f-alert').value)||100,
+    storage_location: document.getElementById('f-location').value.trim(),
+    notes: document.getElementById('f-notes').value.trim()
+  };
+  if (!payload.name || !payload.material || !payload.color || !payload.total_weight) {
+    toast('请填写必填项（名称、材质、颜色、总重量）','warning'); return;
+  }
+  try {
+    if (editFilamentId) {
+      await api(`/api/filaments/${editFilamentId}`, { method:'PUT', body:JSON.stringify(payload) });
+      toast('耗材信息已更新');
+    } else {
+      await api('/api/filaments', { method:'POST', body:JSON.stringify(payload) });
+      toast('耗材添加成功 🎉');
+    }
+    closeModal('modal-filament');
+    loadFilaments(filamentCurrentPage);
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deleteFilament(id, name) {
+  if (!confirm(`确认删除「${name}」及其所有消耗记录？此操作不可撤销。`)) return;
+  try {
+    await api(`/api/filaments/${id}`, { method:'DELETE' });
+    toast('已删除');
+    loadFilaments(filamentCurrentPage);
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// ===== Usage =====
+async function loadUsage(page=1) {
+  usageCurrentPage = page;
+  try {
+    const res = await api(`/api/usage_logs?page=${page}&page_size=15`);
+    const tbody = document.getElementById('usage-tbody');
+    if (!res.data.length) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty"><div class="empty-icon">📝</div>暂无消耗记录</div></td></tr>`;
+    } else {
+      tbody.innerHTML = res.data.map(r => `<tr>
+        <td style="font-size:12px;color:var(--text2)">${r.created_at}</td>
+        <td><span class="color-dot" style="background:${r.color_hex||'#888'}"></span>${r.filament_name||'已删除'}<br><span style="font-size:11px;color:var(--text2)">${r.material||''} · ${r.color||''}</span></td>
+        <td>${r.print_name||'—'}</td>
+        <td style="color:#f59e0b;font-weight:600">${r.used_weight}g</td>
+        <td style="color:var(--text2)">${r.print_time_minutes ? formatTime(r.print_time_minutes) : '—'}</td>
+        <td style="color:var(--text2);font-size:12px">${r.notes||'—'}</td>
+        <td><button class="btn btn-danger btn-sm btn-icon" onclick="deleteUsage(${r.id})" title="删除并回滚重量">🗑️</button></td>
+      </tr>`).join('');
+    }
+    renderPagination('usage-pagination', page, Math.ceil(res.total/15), loadUsage);
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function formatTime(mins) {
+  if (mins < 60) return mins + '分钟';
+  return Math.floor(mins/60) + 'h' + (mins%60 ? (mins%60)+'m' : '');
+}
+
+async function openAddUsage() {
+  const fList = await api('/api/filaments?page_size=100');
+  const sel = document.getElementById('u-filament');
+  sel.innerHTML = fList.data.map(f => `<option value="${f.id}">[${f.material}]${f.color} ${f.name} (剩余${f.remaining_weight}g)</option>`).join('');
+  document.getElementById('u-name').value = '';
+  document.getElementById('u-weight').value = '';
+  document.getElementById('u-time').value = '';
+  document.getElementById('u-notes').value = '';
+  document.getElementById('modal-usage').style.display = 'flex';
+}
+
+function openUsageModal(id, name) {
+  openAddUsage().then(() => { document.getElementById('u-filament').value = id; });
+}
+
+async function saveUsage() {
+  const payload = {
+    filament_id: parseInt(document.getElementById('u-filament').value),
+    print_name: document.getElementById('u-name').value.trim(),
+    used_weight: parseFloat(document.getElementById('u-weight').value),
+    print_time_minutes: parseInt(document.getElementById('u-time').value)||0,
+    notes: document.getElementById('u-notes').value.trim()
+  };
+  if (!payload.used_weight || payload.used_weight <= 0) { toast('请输入消耗量','warning'); return; }
+  try {
+    const res = await api('/api/usage_logs', { method:'POST', body:JSON.stringify(payload) });
+    toast(`记录成功，剩余 ${res.remaining_weight}g`);
+    closeModal('modal-usage');
+    if (currentPage === 'usage') loadUsage(1);
+    if (currentPage === 'filaments') loadFilaments(filamentCurrentPage);
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deleteUsage(id) {
+  if (!confirm('删除此消耗记录并回滚耗材重量？')) return;
+  try {
+    await api(`/api/usage_logs/${id}`, { method:'DELETE' });
+    toast('已删除，耗材重量已回滚');
+    loadUsage(usageCurrentPage);
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// ===== Alerts =====
+async function loadAlerts() {
+  try {
+    const data = await api('/api/alerts/low_stock');
+    const el = document.getElementById('alerts-list');
+    if (!data.length) {
+      el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div>暂无低库存预警，库存充足！</div>';
+      return;
+    }
+    el.innerHTML = data.map(f => {
+      const pct = Math.round(f.stock_percent);
+      const cls = pct < 10 ? 'critical' : '';
+      return `<div class="alert-item ${cls}">
+        <span class="color-dot" style="background:${f.color_hex||'#888'};width:18px;height:18px"></span>
+        <div style="flex:1">
+          <div style="font-weight:600">${f.name} <span class="tag tag-material" style="font-size:11px">${f.material}</span></div>
+          <div style="font-size:12px;color:var(--text2);margin-top:3px">${f.color} · ${f.storage_location||'未设置位置'}</div>
+          <div style="margin-top:6px"><div class="progress-wrap" style="height:6px">
+            <div class="progress-bar" style="width:${Math.min(pct,100)}%;background:${pct<10?'#ef4444':'#f59e0b'}"></div>
+          </div></div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:20px;font-weight:700;color:${pct<10?'#ef4444':'#f59e0b'}">${f.remaining_weight}g</div>
+          <div style="font-size:11px;color:var(--text2)">预警线 ${f.min_alert_weight}g</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="navigate('filaments');editFilament(${f.id})">补货</button>
+      </div>`;
+    }).join('');
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// ===== Stats =====
+async function loadStats() {
+  try {
+    const [top, byMat] = await Promise.all([
+      api('/api/stats/top_used?limit=10'),
+      api('/api/stats/by_material')
+    ]);
+
+    const el = document.getElementById('top-used-list');
+    if (!top.length) {
+      el.innerHTML = '<div class="empty"><div class="empty-icon">📊</div>暂无消耗记录</div>';
+    } else {
+      const max = top[0].total_used || 1;
+      el.innerHTML = `<table style="width:100%"><thead><tr><th>#</th><th>耗材</th><th>材质</th><th>打印次数</th><th>总消耗(g)</th><th>用量占比</th></tr></thead><tbody>
+      ${top.map((f,i) => `<tr>
+        <td style="color:var(--text2)">${i+1}</td>
+        <td style="font-weight:600"><span class="color-dot" style="background:${f.color_hex||'#888'}"></span>${f.name}</td>
+        <td><span class="tag tag-material">${f.material}</span></td>
+        <td style="color:var(--text2)">${f.print_count}次</td>
+        <td style="color:#f59e0b;font-weight:600">${(f.total_used||0).toFixed(1)}g</td>
+        <td style="min-width:120px"><div class="progress-wrap"><div class="progress-bar" style="width:${Math.round((f.total_used||0)/max*100)}%;background:var(--primary)"></div></div></td>
+      </tr>`).join('')}
+      </tbody></table>`;
+    }
+
+    const ctx = document.getElementById('chart-material-bar');
+    if (chartInstances['matbar']) chartInstances['matbar'].destroy();
+    chartInstances['matbar'] = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: byMat.map(d => d.material),
+        datasets: [
+          { label:'剩余(g)', data: byMat.map(d => d.remaining), backgroundColor:'rgba(108,99,255,.7)' },
+          { label:'总量(g)', data: byMat.map(d => d.total), backgroundColor:'rgba(108,99,255,.2)', borderColor:'rgba(108,99,255,.5)', borderWidth:1 }
+        ]
+      },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#94a3b8'}}}, scales:{ x:{ticks:{color:'#94a3b8'}}, y:{ticks:{color:'#94a3b8'},grid:{color:'#2e3450'}} } }
+    });
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// ===== Export =====
+function exportFilaments() {
+  window.open(API + '/api/export/filaments', '_blank');
+}
+
+// ===== Modal =====
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+// ===== Init =====
+async function init() {
+  await loadMaterials();
+  navigate('dashboard');
+}
+init();
+</script>
+</body>
+</html>

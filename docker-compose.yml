@@ -1,0 +1,25 @@
+version: "3.8"
+
+services:
+  3d-filament-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: 3d-filament-manager:latest
+    container_name: 3d-filament-manager
+    restart: unless-stopped
+    ports:
+      - "8765:8000"          # 宿主机端口:容器端口，可按需修改左边的8765
+    volumes:
+      - ./data:/data          # 数据持久化（SQLite数据库）
+      - ./frontend:/frontend  # 前端静态文件
+    environment:
+      - DB_PATH=/data/filament.db
+      - FRONTEND_PATH=/frontend
+      - TZ=Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/stats/overview')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
